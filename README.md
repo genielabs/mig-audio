@@ -76,7 +76,13 @@ These commands change the running interface defaults; they do not select a separ
 
 ## Channels and events
 
-`0` is the default module. Each new address creates an interface module before publishing request events, then raises `InterfaceModulesChanged`. Reuse addresses for chat channels. Modules remain for the lifetime of the interface; there is currently no release command or disk persistence of the channel registry.
+Only `0` (the engine) and `service` (model preparation/status) are exposed by `GetModules()` in the experimental `1.0.1-preview.1` package. Request addresses such as `chat-1` or `ui-...` remain accepted as event routing identifiers, but never create discoverable modules. There is no dynamic channel registry, idle timer or module-change notification for request addresses.
+
+HTTP responses and event domain/address/property payloads are unchanged: transcription returns text and synthesis returns WAV audio. Engine readiness/errors still use `0`; model/download events still use `service`; request-result events retain the caller's address.
+
+Compatibility: HomeGenie's current automation routing requires an existing module. Events for unregistered request addresses are still emitted by MIG.Audio but do not update HG module properties or trigger its module automations. Use address `0` when persistent engine-module events are required. YoT chat/widget speech and chat recognition consume the HTTP response directly and do not require request-address modules.
+
+This is a test candidate: validate recognition, synthesis, model/download status and a stable module count across multiple client sessions before promoting it. Rolling back requires reinstalling the previous MIG.Audio package/assembly; do not rewrite user groups or module configuration. HomeGenie's `modulesGarbage` behavior is unchanged and tracked separately.
 
 Engines are shared across addresses. Requests are serialized per interface, including model selection and event emission; recognition and synthesis use separate engines. The currently loaded model/voice is reused until a different one is requested. Defaults are never changed by an override.
 

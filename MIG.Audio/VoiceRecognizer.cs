@@ -120,6 +120,7 @@ public class VoiceRecognizer : MigInterface
 
     public bool IsDevicePresent() => true;
 
+    // Only stable engine/service modules are discoverable; request addresses are event routing identifiers.
     public List<InterfaceModule> GetModules() { lock (_moduleLock) return new List<InterfaceModule>(_modules); }
 
     #region Options Handling
@@ -298,7 +299,6 @@ public class VoiceRecognizer : MigInterface
                 var rawAudio = ExtractAudioBytes(request);
                 AudioRequest.Duration(rawAudio);
                 var model = AudioRequest.Model(AudioRequest.Option(request, 1, GetOption("ModelName").Value));
-                EnsureModule(address);
                 if (!ConnectEngine(model, _models.Token)) return new ResponseStatus(Status.Error, "Recognition engine unavailable.");
                 return ProcessTranscription(rawAudio, address, languageOption);
             }
@@ -482,15 +482,6 @@ public class VoiceRecognizer : MigInterface
         }
     }
 
-    private void EnsureModule(string address)
-    {
-        lock (_moduleLock)
-        {
-            if (_modules.Exists(m => m.Address == address)) return;
-            _modules.Add(new InterfaceModule { Domain = Domain, Address = address, Description = "Voice channel " + address });
-            InterfaceModulesChanged?.Invoke(this, new InterfaceModulesChangedEventArgs(Domain));
-        }
-    }
     private Dictionary<string, object> ModelStatus()
     {
         var model = AudioRequest.Model(_options.Find(o => o.Name.Equals("ModelName", StringComparison.OrdinalIgnoreCase))?.Value ?? "ggml-base.bin");

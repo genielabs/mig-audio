@@ -101,7 +101,7 @@ internal static class ApiSmokeTests
         foreach (var domain in new[] { "Audio.VoiceRecognizer", "Audio.VoiceSynthesizer" })
         {
             var iface = service.GetInterface(domain);
-            if (!new[] { "chat-a", "chat-b" }.All(a => iface.GetModules().Any(m => m.Address == a))) throw new InvalidOperationException("Missing channel module.");
+            if (!iface.GetModules().Select(m => m.Address).OrderBy(a => a).SequenceEqual(new[] { "0", "service" })) throw new InvalidOperationException("Request addresses must not create interface modules.");
             if (domain.EndsWith("VoiceSynthesizer") && iface.Options.Find(o => o.Name == "Speed")?.Value != "1.0") throw new InvalidOperationException("Request changed default speed.");
         }
         lock (events)

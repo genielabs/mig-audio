@@ -115,6 +115,7 @@ public class VoiceSynthesizer : MigInterface
 
     public bool IsDevicePresent() => true;
 
+    // Only stable engine/service modules are discoverable; request addresses are event routing identifiers.
     public List<InterfaceModule> GetModules() { lock (_moduleLock) return new List<InterfaceModule>(_modules); }
 
     #region Options Handling
@@ -282,7 +283,6 @@ public class VoiceSynthesizer : MigInterface
                 if (!int.TryParse(speakerText, out var speaker) || speaker < 0) throw new ArgumentException("Speaker must be a non-negative integer.");
                 var text = AudioRequest.BodyText(request.Data);
                 if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Text payload is required.");
-                EnsureModule(address);
                 if (!ConnectEngine(voice, _models.Token)) return new ResponseStatus(Status.Error, "Synthesis engine unavailable.");
                 return ProcessSpeechSynthesis(request, address, text, speed, speaker);
             }
@@ -394,15 +394,6 @@ public class VoiceSynthesizer : MigInterface
         }
     }
 
-    private void EnsureModule(string address)
-    {
-        lock (_moduleLock)
-        {
-            if (_modules.Exists(m => m.Address == address)) return;
-            _modules.Add(new InterfaceModule { Domain = Domain, Address = address, Description = "Voice channel " + address });
-            InterfaceModulesChanged?.Invoke(this, new InterfaceModulesChangedEventArgs(Domain));
-        }
-    }
     private Dictionary<string, object> ModelStatus()
     {
         var model = AudioRequest.Identifier(_options.Find(o => o.Name.Equals("Voice", StringComparison.OrdinalIgnoreCase))?.Value ?? "it_IT-paola-medium");
