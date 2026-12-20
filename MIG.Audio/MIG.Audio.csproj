@@ -8,7 +8,7 @@
 
     <!-- Package Metadata -->
     <PackageId>MIG.Audio</PackageId>
-    <Version>1.0.2</Version>
+    <Version>1.1.0-preview.1</Version>
     <Authors>G-Labs</Authors>
     <Company>G-Labs</Company>
     <Product>Modular Integrated Gateway</Product>
@@ -17,7 +17,7 @@
     <RepositoryUrl>https://github.com/genielabs/mig-audio.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>mig;homegenie;iot;audio;speech;whisper;piper;voice;stt;asr;tts</PackageTags>
-    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
 
     <!-- Build Options -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -36,52 +36,54 @@
 
   <!-- Whisper.net Core & Multiplatform CPU Runtime (Default Baseline) -->
   <ItemGroup>
-    <PackageReference Include="Whisper.net" Version="1.9.1" />
-    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
     <!-- OpenVINO runtime for Intel Integrated/Discrete GPUs (e.g. Intel Iris Xe / Arc) -->
-    <PackageReference Include="Whisper.net.Runtime.OpenVino" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.OpenVino" Version="1.9.6" />
   </ItemGroup>
 
   <!-- Optional CUDA 12 Runtimes for NVIDIA GPU Configurations -->
   <ItemGroup Condition=" '$(Configuration)' == 'Cuda12' ">
     <PackageReference Include="Whisper.net.Runtime.Cuda12.Linux"
-                      Version="1.9.1"
+                      Version="1.9.6"
                       Condition="'$(RuntimeIdentifier)' == 'linux-x64'" />
     <PackageReference Include="Whisper.net.Runtime.Cuda12.Windows"
-                      Version="1.9.1"
+                      Version="1.9.6"
                       Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
   </ItemGroup>
 
   <!-- Optional Vulkan Runtime for Vulkan-accelerated Configurations -->
   <ItemGroup Condition=" '$(Configuration)' == 'Vulkan' ">
     <PackageReference Include="Whisper.net.Runtime.Vulkan"
-                      Version="1.9.1"
+                      Version="1.9.6"
                       Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
   </ItemGroup>
 
   <!-- Offline Neural Text-to-Speech powered by Piper VITS via sherpa-onnx -->
   <!-- Sherpa-ONNX Core C# API -->
   <ItemGroup>
-    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+    <PackageReference Include="com.github.csukuangfj.piper.phonemize" Version="1.6.1" />
   </ItemGroup>
 
   <!-- Sherpa-ONNX Cross-Platform Native Runtimes -->
   <ItemGroup>
     <!-- Linux (PC / Servers) -->
-    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.linux-x64" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.linux-x64" Version="2.0.4" />
 
     <!-- Linux (Raspberry Pi 4/5 64-bit & ARM64 Boards) -->
-    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.linux-arm64" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.linux-arm64" Version="2.0.4" />
 
     <!-- Windows (x64) -->
-    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="2.0.4" />
 
     <!-- macOS (Apple Silicon M1/M2/M3/M4) -->
-    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.osx-arm64" Version="1.13.8" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.osx-arm64" Version="2.0.4" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="/" />
+    <None Include="..\LICENSE;..\NOTICE;..\GPL-3.0.txt" Pack="true" PackagePath="/" />
     <None Update="buildTransitive\MIG.Audio.targets" Pack="true" PackagePath="buildTransitive/MIG.Audio.targets" />
   </ItemGroup>
   <!-- Runtime packages provide their own assets transitively; do not flatten them into this package. -->

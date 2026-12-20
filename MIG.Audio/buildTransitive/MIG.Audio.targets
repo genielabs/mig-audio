@@ -1,20 +1,25 @@
 <Project>
-  <!-- Whisper 1.9.1 exposes runtime files through build assets, which do not flow transitively. -->
-  <ItemGroup>
-    <None Include="$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/**/*.dll;$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/**/*.so;$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/**/*.dylib"
-          Visible="false" Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          TargetPath="runtimes/%(RecursiveDir)%(Filename)%(Extension)" />
-    <None Include="$(NuGetPackageRoot)whisper.net.runtime.openvino/1.9.1/build/**/*.dll;$(NuGetPackageRoot)whisper.net.runtime.openvino/1.9.1/build/**/*.so;$(NuGetPackageRoot)whisper.net.runtime.openvino/1.9.1/build/**/*.dylib"
-          Visible="false" Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          TargetPath="runtimes/openvino/%(RecursiveDir)%(Filename)%(Extension)" />
-  </ItemGroup>
-  <!-- Keep Sherpa's ONNX dependency separate from the consuming application's runtime. -->
-  <ItemGroup>
-    <None Include="$(NuGetPackageRoot)org.k2fsa.sherpa.onnx.runtime.linux-x64/1.13.8/runtimes/linux-x64/native/*.so"
-          Visible="false" Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          TargetPath="runtimes/mig-audio/linux-x64/native/%(Filename)%(Extension)" />
-    <None Include="$(NuGetPackageRoot)org.k2fsa.sherpa.onnx.runtime.linux-arm64/1.13.8/runtimes/linux-arm64/native/*.so"
-          Visible="false" Pack="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          TargetPath="runtimes/mig-audio/linux-arm64/native/%(Filename)%(Extension)" />
-  </ItemGroup>
+  <!-- Resolve the actual versions and package folders in the consuming project,
+       including transitive dependencies and non-default NuGet caches. -->
+  <Target Name="MigAudioNativeAssets" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)"
+                                ProjectAssetsFile="$(ProjectAssetsFile)"
+                                ProjectLanguage="$(Language)" TargetFramework="$(TargetFramework)">
+      <Output TaskParameter="PackageDefinitions" ItemName="_MigAudioPackages" />
+    </ResolvePackageDependencies>
+    <ItemGroup>
+      <_MigWhisper Include="@(_MigAudioPackages)" Condition="'%(_MigAudioPackages.Name)' == 'Whisper.net.Runtime' or '%(_MigAudioPackages.Name)' == 'Whisper.net.Runtime.OpenVino'" />
+      <_MigSherpa Include="@(_MigAudioPackages)" Condition="'%(_MigAudioPackages.Name)' == 'org.k2fsa.sherpa.onnx.runtime.linux-x64' or '%(_MigAudioPackages.Name)' == 'org.k2fsa.sherpa.onnx.runtime.linux-arm64'" />
+      <!-- Whisper's build assets do not flow transitively. -->
+      <_MigAudioFiles Exclude="@(None)" Include="%(_MigWhisper.ResolvedPath)/build/**/*.dll;%(_MigWhisper.ResolvedPath)/build/**/*.so;%(_MigWhisper.ResolvedPath)/build/**/*.dylib">
+        <Subfolder Condition="'%(_MigWhisper.Name)' == 'Whisper.net.Runtime.OpenVino'">openvino/</Subfolder>
+      </_MigAudioFiles>
+      <!-- Preserve both Linux directories even when the host supplies its own ONNX. -->
+      <_MigAudioFiles Include="%(_MigSherpa.ResolvedPath)/runtimes/**/*.so" Subfolder="mig-audio/" />
+      <None Include="@(_MigAudioFiles)" Visible="false" Pack="false"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+            TargetPath="runtimes/%(_MigAudioFiles.Subfolder)%(_MigAudioFiles.RecursiveDir)%(_MigAudioFiles.Filename)%(_MigAudioFiles.Extension)" />
+    </ItemGroup>
+  </Target>
 </Project>

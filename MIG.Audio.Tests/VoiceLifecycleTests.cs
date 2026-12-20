@@ -18,7 +18,7 @@ public class VoiceLifecycleTests
         {
             foreach (var voice in new[] { italian, italian, english, english, italian })
             {
-                var text = voice == italian ? "Benvenuti a Radio Vulkan." : "Welcome to Radio Vulkan.";
+                var text = voice == italian ? "Benvenuti a Radio Vulkan. È già lunedì!" : "Welcome to Radio Vulkan. Today's headlines.";
                 var request = new MigInterfaceCommand($"Audio.VoiceSynthesizer/test/Voice.Synthesize/1/{voice}/0",
                     Encoding.UTF8.GetBytes(text));
                 var response = synth.InterfaceControl(request);
@@ -26,6 +26,7 @@ public class VoiceLifecycleTests
                 var wav = (byte[])response;
                 Collect();
                 Assert.That(wav.Length, Is.GreaterThan(44));
+                Assert.That(wav.Skip(44).Any(b => b != 0), Is.True, "Silent PCM for " + voice);
                 Assert.That(Encoding.ASCII.GetString(wav, 0, 4), Is.EqualTo("RIFF"));
                 Assert.That(Encoding.ASCII.GetString(wav, 8, 4), Is.EqualTo("WAVE"));
                 Assert.That(BitConverter.ToInt32(wav, 4), Is.EqualTo(wav.Length - 8));

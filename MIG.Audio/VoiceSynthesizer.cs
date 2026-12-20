@@ -1,20 +1,5 @@
-/*
-  This file is part of MIG (https://github.com/genielabs/mig-service-dotnet)
-
-  Copyright (2012-2026) G-Labs (https://github.com/genielabs)
-
-  Licensed under the Apache License, Version 2.0 (the "License");
-  you may not use this file except in compliance with the License.
-  You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-  Unless required by applicable law or agreed to in writing, software
-  distributed under the License is distributed on an "AS IS" BASIS,
-  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-  See the License for the specific language governing permissions and
-  limitations under the License.
-*/
+// Copyright (2012-2026) G-Labs (https://github.com/genielabs)
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 namespace MIG.Interfaces.Audio;
 
@@ -28,6 +13,7 @@ using System.Threading;
 using MIG;
 using MIG.Config;
 using SherpaOnnx;
+using PiperPhonemize;
 
 /// <summary>
 /// MIG Interface for neural Text-to-Speech synthesis powered by Piper VITS via sherpa-onnx.
@@ -45,6 +31,9 @@ public class VoiceSynthesizer : MigInterface
     };
     private readonly List<InterfaceModule> _modules = new();
     private readonly object _syncLock = new();
+    // eSpeak stores its data path and current language process-wide.
+    private static readonly object PhonemizerLock = new();
+    private static bool phonemizerReady;
     private readonly object _moduleLock = new();
 
     #region MigInterface Properties & Events
@@ -188,12 +177,20 @@ public class VoiceSynthesizer : MigInterface
                 var config = new OfflineTtsConfig();
                 config.Model.Vits.Model = modelFile;
                 config.Model.Vits.Tokens = tokensFile;
-                config.Model.Vits.DataDir = Directory.Exists(espeakDataDir) ? espeakDataDir : string.Empty;
                 config.Model.NumThreads = numThreads;
                 config.Model.Provider = "cpu";
 
                 DisposeEngine();
                 AudioNativeRuntime.EnsureLoaded();
+                lock (PhonemizerLock)
+                {
+                    if (!phonemizerReady)
+                    {
+                        if (PiperPhonemizeApi.Initialize(espeakDataDir) <= 0)
+                            throw new InvalidOperationException($"Unable to initialize eSpeak NG from {espeakDataDir}.");
+                        phonemizerReady = true;
+                    }
+                }
                 _tts = new OfflineTts(config);
 
                 sw.Stop();
@@ -221,6 +218,24 @@ public class VoiceSynthesizer : MigInterface
                 OnInterfacePropertyChanged(Domain, "0", "Engine Error", "Voice.Error", ex.Message);
                 return false;
             }
+        }
+    }
+
+    private static int[][] Phonemize(string text, string language)
+    {
+        lock (PhonemizerLock)
+        {
+            using var result = PiperPhonemizeApi.Text(text, string.IsNullOrWhiteSpace(language) ? "en-us" : language);
+            if (result == null || result.NumSentences == 0)
+                throw new InvalidOperationException("Piper could not phonemize the supplied text.");
+
+            var sentences = new int[result.NumSentences][];
+            for (var i = 0; i < sentences.Length; i++)
+            {
+                var ipa = result.GetPhonemesAsString(i) ?? string.Empty;
+                sentences[i] = ipa.EnumerateRunes().Select(rune => rune.Value).ToArray();
+            }
+            return sentences;
         }
     }
 
@@ -301,7 +316,13 @@ public class VoiceSynthesizer : MigInterface
             {
                 AudioNativeRuntime.EnsureLoaded();
                 if (speaker >= _tts!.NumSpeakers) throw new ArgumentException("Speaker is not available in this voice.");
-                var generatedAudio = _tts.Generate(textToSpeak, speakerId: speaker, speed: speed);
+                var config = new OfflineTtsGenerationConfig
+                {
+                    Sid = speaker,
+                    Speed = speed,
+                    PhonemeCodepoints = Phonemize(textToSpeak, _tts.Lang)
+                };
+                var generatedAudio = _tts.GenerateWithConfig(string.Empty, config, null);
 
                 try
                 {

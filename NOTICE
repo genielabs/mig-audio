@@ -1,0 +1,25 @@
+MIG.Audio
+Copyright (2012-2026) G-Labs
+SPDX-License-Identifier: AGPL-3.0-or-later
+Source and build instructions: https://github.com/genielabs/mig-audio
+
+Third-party components retain their own licenses. The following references
+identify the speech stack used by this release.
+
+* MIG 1.3.12 (Apache-2.0)
+  https://github.com/genielabs/mig-service-dotnet
+* Whisper.net and runtimes 1.9.6 (MIT)
+  https://github.com/sandrohanea/whisper.net
+* sherpa-onnx and runtimes 2.0.4 (Apache-2.0)
+  https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.4
+* ONNX Runtime (MIT)
+  https://github.com/microsoft/onnxruntime
+* com.github.csukuangfj.piper.phonemize 1.6.1 (GPL-3.0-or-later)
+  Michael Hansen, Fangjun Kuang and contributors
+  https://github.com/csukuangfj/piper-phonemize/tree/v1.6.1
+  Includes eSpeak NG (GPLv3), maintained by the eSpeak NG contributors.
+  https://github.com/csukuangfj/espeak-ng/tree/ed530aa113046142eb5115cf2fc9157854d0ffe1
+  See GPL-3.0.txt for the GNU General Public License.
+
+Speech models are distributed separately. Refer to the model card and
+license of each voice or recognition model before redistributing it.

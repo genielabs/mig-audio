@@ -71,7 +71,6 @@ internal static class AudioNativeRuntime
                     var onnx = GetModuleHandle("onnxruntime.dll");
                     if (onnx != IntPtr.Zero) ValidateOnnx(onnx);
                 }
-                if (OperatingSystem.IsLinux() && !isolated) ValidateOnnx(handle);
                 if (isolated)
                 {
                     // glibc bug 32483: pthread_create initializes ctype TLS only in
@@ -81,6 +80,8 @@ internal static class AudioNativeRuntime
                     initializeCtype = Marshal.GetDelegateForFunctionPointer<InitializeCtype>(entry);
                     initializeCtype();
                 }
+                // Look up ONNX through Sherpa's handle in the namespace actually in use.
+                if (OperatingSystem.IsLinux()) ValidateOnnx(handle);
             }
             catch { handle = IntPtr.Zero; throw; }
         }
@@ -88,7 +89,13 @@ internal static class AudioNativeRuntime
 
     internal static void Validate(IntPtr library)
     {
-        foreach (var name in new[] { "SherpaOnnxCreateOfflineTts", "SherpaOnnxDestroyOfflineTts" })
+        foreach (var name in new[]
+        {
+            "SherpaOnnxCreateOfflineTts", "SherpaOnnxDestroyOfflineTts",
+            "SherpaOnnxOfflineTtsNumSpeakers", "SherpaOnnxOfflineTtsGenerateWithConfig",
+            "SherpaOnnxOfflineTtsLang", "SherpaOnnxDestroyOfflineTtsLang",
+            "SherpaOnnxDestroyOfflineTtsGeneratedAudio"
+        })
             if (!NativeLibrary.TryGetExport(library, name, out _))
                 throw new EntryPointNotFoundException($"Sherpa runtime is missing {name}.");
     }
@@ -98,7 +105,7 @@ internal static class AudioNativeRuntime
         var apiBase = Marshal.GetDelegateForFunctionPointer<GetApiBase>(NativeLibrary.GetExport(library, "OrtGetApiBase"))();
         var getApi = Marshal.GetDelegateForFunctionPointer<GetApi>(Marshal.ReadIntPtr(apiBase));
         if (getApi(28) == IntPtr.Zero)
-            throw new NotSupportedException("Sherpa 1.13.8 requires ONNX API 28, but an incompatible ONNX Runtime is already loaded by the host.");
+            throw new NotSupportedException("Sherpa requires ONNX API 28, but the resolved ONNX Runtime is incompatible.");
     }
 
     private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? searchPath)

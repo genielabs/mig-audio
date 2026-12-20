@@ -4,6 +4,12 @@ Local speech recognition and synthesis interfaces for [MIG](https://github.com/g
 
 Requires .NET 10. Recognition uses Whisper.net; synthesis uses Piper VITS via sherpa-onnx. Models run on the host; microphone recording and audio playback belong to the client.
 
+## Changes in 1.1.0-preview.1
+
+- Updated Whisper.net and its runtimes to 1.9.6 and sherpa-onnx to 2.0.4.
+- Piper Phonemize 1.6.1 now converts text into phonemes before synthesis. The first voice initializes eSpeak NG from its installed data. Calls to the shared phonemizer are serialized. Voice commands, speaker selection and playback speed are unchanged.
+- MIG.Audio is now licensed under AGPL-3.0-or-later. The MIG core retains its Apache-2.0 license.
+
 ## Changes in 1.0.2
 
 - Release native speech buffers on the synthesis thread before unlocking the engine. Each request copies the samples once.
@@ -116,7 +122,7 @@ Register both domains with `AssemblyName="MIG.Audio.dll"` in the MIG host config
 
 Recognition models reside under `<AppBase>/data/models/asr/`. Missing tiny, base, small and medium models (including `.en`) are downloaded automatically. Downloads are written to a temporary file before replacing the final file. Other model names require an installed file.
 
-Piper voices must be installed under `<AppBase>/data/models/tts/vits-piper-<voice>/` or `<AppBase>/data/models/tts/<voice>/`. Each voice requires `<voice>.onnx`, `tokens.txt`, and the voice's `espeak-ng-data` when applicable. Use sherpa-onnx-compatible Piper bundles. Missing voices are downloaded automatically from the official sherpa-onnx `tts-models` release, extracted into a staging directory, and installed only after validating the model, tokens and espeak data. Existing compatible installations are reused.
+Piper voices must be installed under `<AppBase>/data/models/tts/vits-piper-<voice>/` or `<AppBase>/data/models/tts/<voice>/`. Each voice requires `<voice>.onnx`, `tokens.txt`, and the voice's `espeak-ng-data` directory. Use sherpa-onnx-compatible Piper bundles. Missing voices are downloaded automatically from the official sherpa-onnx `tts-models` release, extracted into a staging directory, and installed only after validating the model, tokens and espeak data. Existing compatible installations are reused.
 
 ## Build and testing
 
@@ -139,7 +145,7 @@ NuGet publishing uses `NuGet/login@v1` and GitHub OIDC, without a stored API key
 
 AppVeyor remains an independent build, test and packaging check; its deployments are disabled. No long-lived publishing credentials are needed in either CI configuration.
 
-Native runtime assets must be verified in restore/publish output for each supported RID. CUDA/Vulkan packaging is not validated by the default CPU build. Package license metadata follows the repository Apache-2.0 LICENSE and source headers.
+Native runtime assets must be verified in restore/publish output for each supported RID. CUDA/Vulkan packaging is not validated by the default CPU build.
 
 ## References
 
@@ -207,4 +213,4 @@ POST the assistant's text to `Voice.Synthesize`, check for JSON errors, and play
 
 ## License
 
-Apache-2.0. See LICENSE. Models and dependencies retain their own licenses.
+MIG.Audio is licensed under AGPL-3.0-or-later starting with 1.1.0-preview.1. Version 1.0.2 was released under Apache-2.0. See LICENSE and NOTICE for details. Models and dependencies retain their own licenses.
