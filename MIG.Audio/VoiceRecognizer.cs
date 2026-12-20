@@ -43,11 +43,18 @@ public class VoiceRecognizer : MigInterface
     private WhisperFactory? _factory;
     private List<Option> _options = CreateDefaultOptions();
 
+    // Leave room for the host on small systems and keep the previous default on larger ones.
+    internal static int DefaultThreads(int processorCount) => Math.Clamp(processorCount - 1, 1, 6);
+    private static readonly int ThreadCount = DefaultThreads(Environment.ProcessorCount);
+
+    internal static int ResolveThreads(string? value) =>
+        int.TryParse(value, out var threads) && threads > 0 ? threads : ThreadCount;
+
     private static List<Option> CreateDefaultOptions() => new()
     {
         new Option("ModelName", "ggml-base.bin"),
         new Option("Language", "auto"),
-        new Option("Threads", "6"),
+        new Option("Threads", ThreadCount.ToString()),
         new Option("Acceleration", "cpu")
     };
     private readonly List<InterfaceModule> _modules = new();
@@ -324,11 +331,7 @@ public class VoiceRecognizer : MigInterface
 
 
 
-            int threads = 6;
-            if (int.TryParse(GetOption("Threads").Value, out int configuredThreads) && configuredThreads > 0)
-            {
-                threads = configuredThreads;
-            }
+            int threads = ResolveThreads(GetOption("Threads").Value);
 
             var detectedLanguage = language;
             var transcribedText = new StringBuilder();
@@ -509,7 +512,7 @@ public class VoiceRecognizer : MigInterface
             {
                 "ModelName" => "ggml-base.bin",
                 "Language" => "auto",
-                "Threads" => "6",
+                "Threads" => ThreadCount.ToString(),
                 "Acceleration" => "cpu",
                 _ => string.Empty
             };
@@ -522,7 +525,7 @@ public class VoiceRecognizer : MigInterface
             {
                 "ModelName" => "ggml-base.bin",
                 "Language" => "auto",
-                "Threads" => "6",
+                "Threads" => ThreadCount.ToString(),
                 "Acceleration" => "cpu",
                 _ => opt.Value
             };

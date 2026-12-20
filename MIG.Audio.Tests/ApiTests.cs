@@ -7,6 +7,34 @@ namespace MIG.Audio.Tests;
 
 public class ApiTests
 {
+    [TestCase(1, 1)]
+    [TestCase(2, 1)]
+    [TestCase(4, 3)]
+    [TestCase(6, 5)]
+    [TestCase(8, 6)]
+    [TestCase(32, 6)]
+    public void RecognitionDefaultScalesWithAvailableProcessors(int processors, int expected) =>
+        Assert.That(VoiceRecognizer.DefaultThreads(processors), Is.EqualTo(expected));
+
+    [TestCase(" ")]
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("invalid")]
+    public void InvalidRecognitionThreadsUseHostDefault(string value) =>
+        Assert.That(VoiceRecognizer.ResolveThreads(value), Is.EqualTo(VoiceRecognizer.DefaultThreads(Environment.ProcessorCount)));
+
+    [TestCase(" ", 0)]
+    [TestCase("6", 6)]
+    [TestCase("10", 10)]
+    public void RecognitionOptionsKeepPositiveThreadOverrides(string value, int configured)
+    {
+        var recognizer = new VoiceRecognizer { Options = new() { new("threads", value) } };
+        var threads = recognizer.Options.Single(o => o.Name == "threads").Value;
+        var expected = configured > 0 ? configured : VoiceRecognizer.DefaultThreads(Environment.ProcessorCount);
+        Assert.That(threads, Is.EqualTo(expected.ToString()));
+        Assert.That(VoiceRecognizer.ResolveThreads(threads), Is.EqualTo(expected));
+    }
+
     [Test]
     public void ConfigurationReplacementKeepsDefaultsAndExplicitValues()
     {
@@ -22,6 +50,8 @@ public class ApiTests
             Assert.That(synth.Options.Find(o => o.Name == "Threads")!.Value, Is.EqualTo("2"));
             Assert.That(recognizer.Options, Is.SameAs(recognizerOptions));
             Assert.That(recognizer.Options.Count, Is.EqualTo(4));
+            Assert.That(recognizer.Options.Find(o => o.Name == "Threads")!.Value,
+                Is.EqualTo(VoiceRecognizer.DefaultThreads(Environment.ProcessorCount).ToString()));
             Assert.That(recognizer.Options.Find(o => o.Name == "Language")!.Value, Is.EqualTo("auto"));
             Assert.That(recognizer.IsConnected, Is.False);
             Assert.That(synth.IsConnected, Is.False);

@@ -8,7 +8,7 @@
 
     <!-- Package Metadata -->
     <PackageId>MIG.Audio</PackageId>
-    <Version>1.1.0-preview.1</Version>
+    <Version>1.1.0</Version>
     <Authors>G-Labs</Authors>
     <Company>G-Labs</Company>
     <Product>Modular Integrated Gateway</Product>

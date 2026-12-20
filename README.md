@@ -4,7 +4,9 @@ Local speech recognition and synthesis interfaces for [MIG](https://github.com/g
 
 Requires .NET 10. Recognition uses Whisper.net; synthesis uses Piper VITS via sherpa-onnx. Models run on the host; microphone recording and audio playback belong to the client.
 
-## Changes in 1.1.0-preview.1
+## Changes in 1.1.0
+
+- Whisper now defaults to one fewer thread than the logical processors available to .NET, with a minimum of 1 and a maximum of 6. A four-core host defaults to 3 threads. Existing positive settings, including values above 6, are preserved.
 
 - Updated Whisper.net and its runtimes to 1.9.6 and sherpa-onnx to 2.0.4.
 - Piper Phonemize 1.6.1 now converts text into phonemes before synthesis. The first voice initializes eSpeak NG from its installed data. Calls to the shared phonemizer are serialized. Voice commands, speaker selection and playback speed are unchanged.
@@ -108,7 +110,7 @@ Engine readiness/errors use module `0`; request results use the requested addres
 | --- | --- | --- | --- |
 | `Audio.VoiceRecognizer` | `ModelName` | `ggml-base.bin` | Default recognition model |
 | `Audio.VoiceRecognizer` | `Language` | `auto` | Default language or automatic detection |
-| `Audio.VoiceRecognizer` | `Threads` | `6` | Positive processing thread count |
+| `Audio.VoiceRecognizer` | `Threads` | `clamp(ProcessorCount - 1, 1, 6)` | Positive processing thread count |
 | `Audio.VoiceRecognizer` | `Acceleration` | `cpu` | `cpu` or `gpu`; changing mode requires a host restart |
 | `Audio.VoiceSynthesizer` | `Voice` | `it_IT-paola-medium` | Default Piper voice |
 | `Audio.VoiceSynthesizer` | `Speed` | `1.0` | Default positive synthesis speed |
