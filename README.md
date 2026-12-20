@@ -4,6 +4,12 @@ Local speech recognition and synthesis interfaces for [MIG](https://github.com/g
 
 Requires .NET 10. Recognition uses Whisper.net; synthesis uses Piper VITS via sherpa-onnx. Models run on the host; microphone recording and audio playback belong to the client.
 
+## Changes in 1.0.2
+
+- Release native speech buffers on the synthesis thread before unlocking the engine. Each request copies the samples once.
+- Fix a native crash reproduced on Raspberry Pi OS Bullseye (ARM64, glibc 2.31). No system library upgrade is required.
+- Keep isolated loading on newer glibc systems. The HTTP API and voice settings are unchanged.
+
 ## HTTP API
 
 Transcription and synthesis examples use HTTP POST; model-service examples use GET. Path parameters are positional; omitted values or the literal `default` use the interface configuration. Overrides apply only to the current request.
@@ -76,13 +82,13 @@ These commands change the running interface defaults; they do not select a separ
 
 ## Channels and events
 
-Only `0` (the engine) and `service` (model preparation/status) are exposed by `GetModules()` in the experimental `1.0.1-preview.1` package. Request addresses such as `chat-1` or `ui-...` remain accepted as event routing identifiers, but never create discoverable modules. There is no dynamic channel registry, idle timer or module-change notification for request addresses.
+Only `0` (the engine) and `service` (model preparation/status) are exposed by `GetModules()`. Request addresses such as `chat-1` or `ui-...` remain accepted as event routing identifiers, but never create discoverable modules. There is no dynamic channel registry, idle timer or module-change notification for request addresses.
 
 HTTP responses and event domain/address/property payloads are unchanged: transcription returns text and synthesis returns WAV audio. Engine readiness/errors still use `0`; model/download events still use `service`; request-result events retain the caller's address.
 
 Compatibility: HomeGenie's current automation routing requires an existing module. Events for unregistered request addresses are still emitted by MIG.Audio but do not update HG module properties or trigger its module automations. Use address `0` when persistent engine-module events are required. YoT chat/widget speech and chat recognition consume the HTTP response directly and do not require request-address modules.
 
-This is a test candidate: validate recognition, synthesis, model/download status and a stable module count across multiple client sessions before promoting it. Rolling back requires reinstalling the previous MIG.Audio package/assembly; do not rewrite user groups or module configuration. HomeGenie's `modulesGarbage` behavior is unchanged and tracked separately.
+Rolling back requires reinstalling the previous MIG.Audio package/assembly; do not rewrite user groups or module configuration. HomeGenie's `modulesGarbage` behavior is unchanged and tracked separately.
 
 Engines are shared across addresses. Requests are serialized per interface, including model selection and event emission; recognition and synthesis use separate engines. The currently loaded model/voice is reused until a different one is requested. Defaults are never changed by an override.
 
@@ -175,9 +181,9 @@ Download states also include `Stopping` and `Paused`. Cancelling extraction pres
 
 ### Native ONNX runtime coexistence
 
-On glibc Linux, MIG.Audio loads Sherpa and its bundled ONNX runtime in an isolated loader namespace. The package copies these libraries to `runtimes/mig-audio/<rid>/native`, separate from the host application's ONNX runtime. Keep that directory when deploying or publishing. A native load failure is reported before creating the Sherpa TTS object, avoiding the upstream finalizer crash on missing libraries. Linux requires glibc (`dlmopen`); musl is not supported by this loader.
+On Linux, MIG.Audio uses an isolated loader namespace when glibc exports `dlmopen` from libc. On older glibc systems with a separate libdl (including Raspberry Pi OS Bullseye), it loads Sherpa in the host namespace to avoid crashes during symbol resolution. In this mode MIG.Audio checks the resolved ONNX API before creating the engine. If Sherpa resolves an incompatible ONNX library, synthesis stops with an explicit error. The Linux ARM64 builds of HomeGenie ONNX 1.23.2 and Sherpa ONNX have distinct SONAMEs and can coexist. The package copies these libraries to `runtimes/mig-audio/<rid>/native`, separate from the host application's ONNX runtime. Keep that directory when deploying or publishing. A native load failure is reported before creating the Sherpa TTS object, avoiding the upstream finalizer crash on missing libraries. Linux requires glibc; musl is not supported by this loader.
 
-Native lifecycle regression test (Linux with HomeGenie's ONNX version):
+Native lifecycle regression test (Linux with isolated loading and HomeGenie's ONNX version):
 
 ```sh
 OMP_WAIT_POLICY=PASSIVE dotnet run --project Test.WebService -c Release -p:TestHostOnnxConflict=true -- \
@@ -185,7 +191,13 @@ OMP_WAIT_POLICY=PASSIVE dotnet run --project Test.WebService -c Release -p:TestH
   --onnx-runtime="$PWD/Test.WebService/bin/Release/net10.0/runtimes/host-onnx/linux-x64/native/libonnxruntime.so"
 ```
 
-This preloads ONNX 1.23.2 in the host namespace, then performs five enable/synthesize/disable cycles on separate threads. The isolated glibc locale tables are initialized on each calling thread before creating, using or disposing Sherpa objects (glibc bug 32483).
+This runs an ONNX 1.23.2 identity model before and after five enable/synthesize/disable cycles on separate threads. Run the same command without the `--onnx-runtime` argument in a fresh process to test speech first. On ARM64, replace `linux-x64` with `linux-arm64`. The isolated glibc locale tables are initialized on each calling thread before creating, using or disposing Sherpa objects (glibc bug 32483).
+
+For a voice switching test, install the `it_IT-paola-medium` and `en_GB-alba-medium` Piper models under `data/models/tts` in the test output directory. This explicit test checks five WAV responses, switches voices twice and forces garbage collection after each synthesis and after disconnect.
+
+```sh
+dotnet test MIG.Audio.Tests -c Release --filter FullyQualifiedName=MIG.Audio.Tests.VoiceLifecycleTests.RepeatedSynthesisSurvivesCollectionAndVoiceChanges
+```
 
 ## Browser integration
 

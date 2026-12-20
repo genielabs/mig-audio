@@ -76,6 +76,10 @@ jobs:
           dotnet run --project Test.WebService -c Release -p:TestHostOnnxConflict=true -- \
             --native-lifecycle-test \
             --onnx-runtime="$PWD/Test.WebService/bin/Release/net10.0/runtimes/host-onnx/linux-x64/native/libonnxruntime.so"
+      - name: Native lifecycle with speech loaded before host ONNX
+        env:
+          OMP_WAIT_POLICY: PASSIVE
+        run: dotnet run --project Test.WebService -c Release -p:TestHostOnnxConflict=true --no-build -- --native-lifecycle-test
 
   publish:
     if: github.ref_type == 'tag'

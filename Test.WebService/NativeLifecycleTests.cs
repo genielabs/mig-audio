@@ -35,6 +35,9 @@ internal static class NativeLifecycleTests
                 Console.WriteLine("Host ONNX version: " + version);
                 if (version != "1.23.2") throw new InvalidOperationException("This conflict regression requires the host ONNX 1.23.2 library.");
             }
+#if TEST_HOST_ONNX
+            if (OperatingSystem.IsLinux() && hostRuntime != IntPtr.Zero) HostOnnxTest.Run();
+#endif
             for (int cycle = 1; cycle <= 5; cycle++)
             {
                 Exception? failure = null;
@@ -72,6 +75,9 @@ internal static class NativeLifecycleTests
                 if (failure != null) throw new InvalidOperationException($"Native lifecycle {cycle} failed.", failure);
                 if (expectRejection) throw new InvalidOperationException("Expected the incompatible host runtime to be rejected.");
             }
+#if TEST_HOST_ONNX
+            if (OperatingSystem.IsLinux()) HostOnnxTest.Run();
+#endif
             Console.WriteLine("Native lifecycle PASS: 5 create/synthesize/dispose cycles on separate threads.");
         }
         finally

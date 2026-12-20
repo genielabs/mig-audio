@@ -32,6 +32,7 @@ internal static class AudioNativeRuntime
                 NativeLibrary.SetDllImportResolver(typeof(OfflineTts).Assembly, Resolve);
                 resolverInstalled = true;
             }
+            bool isolated = false;
             if (OperatingSystem.IsLinux())
             {
                 var rid = RuntimeInformation.ProcessArchitecture switch
@@ -43,13 +44,16 @@ internal static class AudioNativeRuntime
                 var path = Path.Combine(AppContext.BaseDirectory, "runtimes", "mig-audio", rid, "native", "libsherpa-onnx-c-api.so");
                 if (!File.Exists(path)) throw new DllNotFoundException($"Missing isolated Sherpa runtime: {path}. Rebuild with the updated MIG.Audio package.");
                 // A new glibc namespace prevents the host's ONNX SONAME from being reused.
-                try { handle = Dlmopen(new IntPtr(-1), path, 2); }
-                catch (EntryPointNotFoundException) { handle = DlmopenLegacy(new IntPtr(-1), path, 2); }
+                try { handle = Dlmopen(new IntPtr(-1), path, 2); isolated = true; }
+                catch (EntryPointNotFoundException)
+                {
+                    // Older glibc (separate libdl): a second libc can corrupt dlerror
+                    // state on ARM64. Use Sherpa's $ORIGIN and verify the resolved ONNX API.
+                    handle = NativeLibrary.Load(path);
+                }
                 if (handle == IntPtr.Zero)
                 {
-                    IntPtr error;
-                    try { error = Dlerror(); }
-                    catch (EntryPointNotFoundException) { error = DlerrorLegacy(); }
+                    var error = Dlerror();
                     throw new DllNotFoundException("Unable to load isolated Sherpa runtime: " + Marshal.PtrToStringUTF8(error));
                 }
             }
@@ -67,7 +71,8 @@ internal static class AudioNativeRuntime
                     var onnx = GetModuleHandle("onnxruntime.dll");
                     if (onnx != IntPtr.Zero) ValidateOnnx(onnx);
                 }
-                if (OperatingSystem.IsLinux())
+                if (OperatingSystem.IsLinux() && !isolated) ValidateOnnx(handle);
+                if (isolated)
                 {
                     // glibc bug 32483: pthread_create initializes ctype TLS only in
                     // the base namespace. Every caller thread needs the isolated
@@ -93,7 +98,7 @@ internal static class AudioNativeRuntime
         var apiBase = Marshal.GetDelegateForFunctionPointer<GetApiBase>(NativeLibrary.GetExport(library, "OrtGetApiBase"))();
         var getApi = Marshal.GetDelegateForFunctionPointer<GetApi>(Marshal.ReadIntPtr(apiBase));
         if (getApi(28) == IntPtr.Zero)
-            throw new NotSupportedException("Sherpa 1.13.8 requires ONNX API 28, but an incompatible onnxruntime.dll is already loaded by the host.");
+            throw new NotSupportedException("Sherpa 1.13.8 requires ONNX API 28, but an incompatible ONNX Runtime is already loaded by the host.");
     }
 
     private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? searchPath)
@@ -103,10 +108,6 @@ internal static class AudioNativeRuntime
     private static extern IntPtr Dlmopen(IntPtr namespaceId, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
     [DllImport("libc.so.6", EntryPoint = "dlerror")]
     private static extern IntPtr Dlerror();
-    [DllImport("libdl.so.2", EntryPoint = "dlmopen")]
-    private static extern IntPtr DlmopenLegacy(IntPtr namespaceId, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
-    [DllImport("libdl.so.2", EntryPoint = "dlerror")]
-    private static extern IntPtr DlerrorLegacy();
     [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandle(string name);
 }

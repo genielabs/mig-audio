@@ -8,7 +8,7 @@
 
     <!-- Package Metadata -->
     <PackageId>MIG.Audio</PackageId>
-    <Version>1.0.1-preview.1</Version>
+    <Version>1.0.2</Version>
     <Authors>G-Labs</Authors>
     <Company>G-Labs</Company>
     <Product>Modular Integrated Gateway</Product>
@@ -30,8 +30,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MIG" Version="1.3.11" />
-    <PackageReference Include="SharpCompress" Version="0.50.7" />
+    <PackageReference Include="MIG" Version="1.3.12" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
   </ItemGroup>
 
   <!-- Whisper.net Core & Multiplatform CPU Runtime (Default Baseline) -->

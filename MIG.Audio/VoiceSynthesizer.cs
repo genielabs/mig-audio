@@ -303,16 +303,27 @@ public class VoiceSynthesizer : MigInterface
                 if (speaker >= _tts!.NumSpeakers) throw new ArgumentException("Speaker is not available in this voice.");
                 var generatedAudio = _tts.Generate(textToSpeak, speakerId: speaker, speed: speed);
 
-                stopwatch.Stop();
-
-                if (generatedAudio == null || generatedAudio.Samples == null || generatedAudio.Samples.Length == 0)
+                try
                 {
-                    MigService.Log.Error("TTS generation returned empty audio samples.");
-                    return new ResponseStatus(Status.Error);
-                }
+                    stopwatch.Stop();
 
-                audioDuration = Math.Round((double)generatedAudio.Samples.Length / generatedAudio.SampleRate, 2);
-                wavBytes = ConvertSamplesToWav(generatedAudio.Samples, generatedAudio.SampleRate);
+                    // Samples copies the native buffer into a new managed array on each access.
+                    var samples = generatedAudio?.Samples;
+                    if (samples == null || samples.Length == 0)
+                    {
+                        MigService.Log.Error("TTS generation returned empty audio samples.");
+                        return new ResponseStatus(Status.Error);
+                    }
+
+                    var sampleRate = generatedAudio!.SampleRate;
+                    audioDuration = Math.Round((double)samples.Length / sampleRate, 2);
+                    wavBytes = ConvertSamplesToWav(samples, sampleRate);
+                }
+                finally
+                {
+                    // Release on the initialized synthesis thread, still under _syncLock.
+                    generatedAudio?.Dispose();
+                }
             }
 
             double elapsedSeconds = Math.Round(stopwatch.Elapsed.TotalSeconds, 3);
